@@ -9,8 +9,8 @@ async function exchangeOAuthCode(
   code: string,
   redirectUri?: string
 ): Promise<{ status: number; body: { token?: string; scope?: string; error?: string } }> {
-  const clientId = process.env.VITE_GITHUB_CLIENT_ID || process.env.GITHUB_CLIENT_ID;
-  const clientSecret = process.env.VITE_GITHUB_CLIENT_SECRET || process.env.GITHUB_CLIENT_SECRET;
+  const clientId = process.env.GITHUB_CLIENT_ID || process.env.VITE_GITHUB_CLIENT_ID;
+  const clientSecret = process.env.GITHUB_CLIENT_SECRET || process.env.VITE_GITHUB_CLIENT_SECRET;
 
   if (!code) {
     return { status: 400, body: { error: 'Missing OAuth authorization code.' } };
@@ -21,7 +21,7 @@ async function exchangeOAuthCode(
       status: 400,
       body: {
         error:
-          'Missing VITE_GITHUB_CLIENT_SECRET in Netlify Environment Variables. Please add it to Site configuration ➔ Environment variables on Netlify.',
+          'Missing GITHUB_CLIENT_SECRET in Netlify Environment Variables. Please add it to Site configuration ➔ Environment variables on Netlify.',
       },
     };
   }
@@ -84,12 +84,11 @@ export default async (req: Request) => {
         'Access-Control-Allow-Origin': '*',
       },
     });
-  } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
+  } catch {
+    return new Response(JSON.stringify({ error: 'OAuth exchange failed due to an internal server error.' }), {
       status: 500,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
       },
     });
   }
@@ -122,14 +121,13 @@ export const handler = async (event: { httpMethod?: string; queryStringParameter
       },
       body: JSON.stringify(result.body),
     };
-  } catch (err) {
+  } catch {
     return {
       statusCode: 500,
       headers: {
         'Content-Type': 'application/json',
-        'Access-Control-Allow-Origin': '*',
       },
-      body: JSON.stringify({ error: String(err) }),
+      body: JSON.stringify({ error: 'OAuth exchange failed due to an internal server error.' }),
     };
   }
 };

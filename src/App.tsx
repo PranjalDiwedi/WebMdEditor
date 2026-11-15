@@ -1093,7 +1093,6 @@ function App() {
                     createDraft(name, content, path);
                     setViewMode('edit');
                   }}
-                  onExitView={() => setViewMode('edit')}
                 />
               </div>
             ) : (

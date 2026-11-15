@@ -5,6 +5,8 @@
  * Initial cold bundle impact: 0 KB.
  */
 
+import DOMPurify from 'dompurify';
+
 declare global {
   interface Window {
     mermaid?: any;
@@ -57,7 +59,7 @@ async function getMermaidEngine(): Promise<any> {
         window.mermaid.initialize({
           startOnLoad: false,
           theme: document.body.classList.contains('dark-theme') ? 'dark' : 'default',
-          securityLevel: 'loose',
+          securityLevel: 'strict',
         });
         return window.mermaid;
       }
@@ -103,6 +105,7 @@ export async function renderMermaidDiagrams(container: HTMLElement, isDark: bool
   if (!mermaid) return;
 
   mermaid.initialize({
+    securityLevel: 'strict',
     theme: isDark ? 'dark' : 'default',
     themeVariables: isDark
       ? {
@@ -128,11 +131,15 @@ export async function renderMermaidDiagrams(container: HTMLElement, isDark: bool
 
     try {
       const { svg } = await mermaid.render(id, code);
-      el.innerHTML = svg;
+      el.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true } });
       el.setAttribute('data-rendered', 'true');
     } catch (err) {
       console.error('Mermaid render error:', err);
-      el.innerHTML = `<div class="mermaid-error">⚠️ Diagram rendering error</div><pre>${code}</pre>`;
+      el.innerHTML = '<div class="mermaid-error">⚠️ Diagram rendering error</div><pre class="mermaid-error-code"></pre>';
+      const preEl = el.querySelector('pre');
+      if (preEl) {
+        preEl.textContent = code;
+      }
       el.setAttribute('data-rendered', 'true');
     }
   }

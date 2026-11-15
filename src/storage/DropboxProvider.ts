@@ -2,6 +2,8 @@ import { StorageProvider } from './StorageProvider';
 import type { StorageFile } from '../types/storage';
 import { OAUTH_CONFIGS } from '../config/constants';
 import { isMarkdownFile, ensureMarkdownFileName, validateFileName } from '../utils/fileValidation';
+import { generateSecureState } from '../utils/cryptoUtils';
+import { storeOAuthState, consumeOAuthState } from '../utils/oauthHelpers';
 import { Dropbox } from 'dropbox';
 
 export class DropboxProvider extends StorageProvider {
@@ -18,9 +20,9 @@ export class DropboxProvider extends StorageProvider {
     authUrl.searchParams.append('token_access_type', 'offline');
     authUrl.searchParams.append('scope', OAUTH_CONFIGS.dropbox.scopes.join(' '));
 
-    // Store the state for CSRF protection
-    const state = Math.random().toString(36).substring(2, 15);
-    sessionStorage.setItem('dropbox_oauth_state', state);
+    // Store the state for CSRF protection using Web Crypto
+    const state = generateSecureState();
+    storeOAuthState('dropbox', state);
     authUrl.searchParams.append('state', state);
 
     window.location.href = authUrl.toString();
@@ -30,7 +32,10 @@ export class DropboxProvider extends StorageProvider {
   }
 
   // Call this after OAuth callback
-  async completeAuthentication(accessToken: string): Promise<void> {
+  async completeAuthentication(accessToken: string, returnedState?: string): Promise<void> {
+    if (returnedState && !consumeOAuthState('dropbox', returnedState)) {
+      throw new Error('Dropbox OAuth state mismatch. Possible CSRF attack detected.');
+    }
     this.dropbox = new Dropbox({ accessToken });
     this.isAuthenticated = true;
   }

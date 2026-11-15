@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/react';
 import { modSymbol, altSymbol, shiftSymbol } from '../utils/keyboard';
+import { sanitizeURL } from '../utils/htmlSanitizer';
 
 interface EditorToolbarProps {
   editor: Editor | null;
@@ -34,12 +35,14 @@ export function EditorToolbar({
         editor.chain().focus().insertContentAt({ from, to }, linkText).run();
         return;
       }
+      const safeUrl = sanitizeURL(url);
+      if (!safeUrl) return;
       editor
         .chain()
         .focus()
         .insertContentAt({ from, to }, linkText)
         .setTextSelection({ from, to: from + linkText.length })
-        .setLink({ href: url })
+        .setLink({ href: safeUrl })
         .run();
       return;
     }
@@ -54,12 +57,14 @@ export function EditorToolbar({
         editor.chain().focus().insertContentAt({ from, to }, linkText).run();
         return;
       }
+      const safeUrl = sanitizeURL(url);
+      if (!safeUrl) return;
       editor
         .chain()
         .focus()
         .insertContentAt({ from, to }, linkText)
         .setTextSelection({ from, to: from + linkText.length })
-        .setLink({ href: url })
+        .setLink({ href: safeUrl })
         .run();
       return;
     }
@@ -75,10 +80,21 @@ export function EditorToolbar({
       return;
     }
 
+    const safeUrl = sanitizeURL(url);
+    if (!safeUrl) return;
+
     if (from === to) {
-      editor.chain().focus().insertContent(`<a href="${url}">${url}</a>`).run();
+      editor
+        .chain()
+        .focus()
+        .insertContent({
+          type: 'text',
+          text: safeUrl,
+          marks: [{ type: 'link', attrs: { href: safeUrl } }],
+        })
+        .run();
     } else {
-      editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+      editor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
     }
   };
 

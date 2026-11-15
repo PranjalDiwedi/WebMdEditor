@@ -6,7 +6,7 @@ import Link from '@tiptap/extension-link';
 import TextAlign from '@tiptap/extension-text-align';
 import { Markdown } from 'tiptap-markdown';
 import { SmartPasteExtension } from './extensions/smartPaste';
-import { sanitizeFileContent } from '../utils/htmlSanitizer';
+import { sanitizeFileContent, sanitizeURL } from '../utils/htmlSanitizer';
 import { normalizeMarkdown } from '../utils/markdownParser';
 import { useEffect, useRef } from 'react';
 
@@ -70,12 +70,14 @@ const createMarkdownShortcutsExtension = (
               this.editor.chain().focus().insertContentAt({ from, to }, linkText).run();
               return true;
             }
+            const safeUrl = sanitizeURL(url);
+            if (!safeUrl) return true;
             this.editor
               .chain()
               .focus()
               .insertContentAt({ from, to }, linkText)
               .setTextSelection({ from, to: from + linkText.length })
-              .setLink({ href: url })
+              .setLink({ href: safeUrl })
               .run();
             return true;
           }
@@ -90,12 +92,14 @@ const createMarkdownShortcutsExtension = (
               this.editor.chain().focus().insertContentAt({ from, to }, linkText).run();
               return true;
             }
+            const safeUrl = sanitizeURL(url);
+            if (!safeUrl) return true;
             this.editor
               .chain()
               .focus()
               .insertContentAt({ from, to }, linkText)
               .setTextSelection({ from, to: from + linkText.length })
-              .setLink({ href: url })
+              .setLink({ href: safeUrl })
               .run();
             return true;
           }
@@ -110,10 +114,22 @@ const createMarkdownShortcutsExtension = (
             this.editor.chain().focus().extendMarkRange('link').unsetLink().run();
             return true;
           }
+
+          const safeUrl = sanitizeURL(url);
+          if (!safeUrl) return true;
+
           if (from === to) {
-            this.editor.chain().focus().insertContent(`<a href="${url}">${url}</a>`).run();
+            this.editor
+              .chain()
+              .focus()
+              .insertContent({
+                type: 'text',
+                text: safeUrl,
+                marks: [{ type: 'link', attrs: { href: safeUrl } }],
+              })
+              .run();
           } else {
-            this.editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+            this.editor.chain().focus().extendMarkRange('link').setLink({ href: safeUrl }).run();
           }
           return true;
         },

@@ -64,7 +64,6 @@ export function NetworkView({
   onOpenFile,
   onUpdateFileContent,
   onCreateDraft,
-  onExitView,
 }: NetworkViewProps) {
   const [filters, setFilters] = useState<GraphFilterOptions>(DEFAULT_FILTERS);
   const [physics, setPhysics] = useState<PhysicsConfig>(DEFAULT_PHYSICS);
@@ -485,20 +484,25 @@ export function NetworkView({
             )}
           </div>
 
-          {onExitView && (
-            <button
-              type="button"
-              className="network-close-btn"
-              onClick={onExitView}
-              title="Return to Editor"
-            >
-              ✕
-            </button>
-          )}
+          {/* Floating Controls Drawer & Island */}
+          <NetworkControls
+            filters={filters}
+            onFilterChange={setFilters}
+            physics={physics}
+            onPhysicsChange={setPhysics}
+            availableFolders={rawGraph.folders}
+            availableTags={rawGraph.tags}
+            availableRelations={rawGraph.relations || []}
+            totalNodes={stats.totalNotes}
+            totalEdges={stats.totalLinks}
+            orphanCount={stats.orphanCount}
+            bridgeNoteCount={stats.bridgeNoteCount}
+            currentFile={currentFile}
+          />
         </div>
       </div>
 
-      {/* Main Interactive Canvas Area */}
+      {/* Main Interactive Full-Bleed Canvas Area */}
       <div className="network-canvas-wrapper">
         <NetworkCanvas
           nodes={filteredGraph.nodes}
@@ -516,22 +520,6 @@ export function NetworkView({
           onOpenNode={handleOpenNode}
           onCreateGhostNote={handleCreateGhostNote}
           onConnectNodes={handleConnectNodes}
-        />
-
-        {/* Floating Controls Drawer */}
-        <NetworkControls
-          filters={filters}
-          onFilterChange={setFilters}
-          physics={physics}
-          onPhysicsChange={setPhysics}
-          availableFolders={rawGraph.folders}
-          availableTags={rawGraph.tags}
-          availableRelations={rawGraph.relations || []}
-          totalNodes={stats.totalNotes}
-          totalEdges={stats.totalLinks}
-          orphanCount={stats.orphanCount}
-          bridgeNoteCount={stats.bridgeNoteCount}
-          currentFile={currentFile}
         />
 
         {/* Floating Edge Action Card (Click Edge to View / Edit / Unlink) */}

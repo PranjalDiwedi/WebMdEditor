@@ -47,7 +47,7 @@ body {
 
 /* Text Selection */
 ::selection {
-  background: var(--accent-subtle, rgba(99, 102, 241, 0.25));
+  background: var(--accent-subtle, rgba(0, 210, 240, 0.28));
   color: inherit;
 }
 

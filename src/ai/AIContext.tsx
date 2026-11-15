@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { createContext, useState, useEffect, useCallback } from 'react';
 import type { AIConfig } from './types';
+import { encryptToken, decryptToken } from '../utils/tokenEncryption';
 
 const SESSION_STORAGE_KEY = 'mandrak_ai_session_config';
 
@@ -25,8 +26,15 @@ export function AIProvider({ children }: { children: ReactNode }) {
     try {
       const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
       if (stored) {
-        const parsed = JSON.parse(stored) as AIConfig;
+        const parsed = JSON.parse(stored) as AIConfig & { _encrypted?: boolean };
         if (parsed && parsed.provider) {
+          if (parsed._encrypted && parsed.apiKey) {
+            try {
+              parsed.apiKey = decryptToken(parsed.apiKey);
+            } catch {
+              parsed.apiKey = '';
+            }
+          }
           return parsed;
         }
       }
@@ -44,12 +52,17 @@ export function AIProvider({ children }: { children: ReactNode }) {
     config && (config.provider === 'ollama' || (config.apiKey && config.apiKey.trim().length > 0))
   );
 
-  // Save or clear session storage based on storageMode
+  // Save or clear session storage based on storageMode with encryption
   const setAIConfig = useCallback((newConfig: AIConfig) => {
     setConfigState(newConfig);
     if (newConfig.storageMode === 'session') {
       try {
-        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(newConfig));
+        const payload = {
+          ...newConfig,
+          apiKey: newConfig.apiKey ? encryptToken(newConfig.apiKey) : '',
+          _encrypted: true,
+        };
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(payload));
       } catch {}
     } else {
       // Ephemeral mode: strictly in-memory, remove any previous session storage

@@ -59,14 +59,18 @@ export function generateNonce(): string {
 export function generateSecureApiKey(length: number = 32): string {
   try {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    const array = new Uint8Array(length);
-    crypto.getRandomValues(array);
-    
+    const maxValid = 256 - (256 % chars.length); // 248: evenly divisible by 62
     let result = '';
-    for (let i = 0; i < length; i++) {
-      result += chars[array[i] % chars.length];
+    while (result.length < length) {
+      const needed = length - result.length;
+      const array = new Uint8Array(Math.max(needed * 2, 16));
+      crypto.getRandomValues(array);
+      for (let i = 0; i < array.length && result.length < length; i++) {
+        if (array[i] < maxValid) {
+          result += chars[array[i] % chars.length];
+        }
+      }
     }
-    
     return result;
   } catch (error) {
     console.error('Failed to generate secure API key:', error);
@@ -83,16 +87,9 @@ export function generateSecureApiKey(length: number = 32): string {
 function fallbackRandomString(length: number): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let result = '';
-  
-  // Use multiple Math.random() calls for better randomness
   for (let i = 0; i < length; i++) {
-    // Combine multiple random calls for better distribution
-    const random1 = Math.random();
-    const random2 = Math.random();
-    const combined = (random1 + random2) / 2;
-    result += chars[Math.floor(combined * chars.length)];
+    result += chars[Math.floor(Math.random() * chars.length)];
   }
-  
   return result;
 }
 

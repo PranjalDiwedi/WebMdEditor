@@ -74,9 +74,14 @@ export function SettingsModal({ isOpen, onClose, theme, onThemeChange }: Setting
     <Modal isOpen={isOpen} onClose={onClose} title="Settings & Shortcuts">
       <div className="settings-modal" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div className="setting-section">
-          <h4 style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.5rem' }}>
-            Appearance
-          </h4>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+            <h4 style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>
+              Appearance
+            </h4>
+            <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--accent)', background: 'var(--accent-subtle)', padding: '0.15rem 0.5rem', borderRadius: 'var(--radius-full)' }}>
+              Glacial Cyan ✦
+            </span>
+          </div>
           <div className="theme-selector">
             <button
               type="button"
