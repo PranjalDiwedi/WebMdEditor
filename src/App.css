@@ -2442,6 +2442,75 @@
   margin-bottom: 0;
 }
 
+/* Task Lists (GFM checkboxes) — editor: ul[data-type=taskList] > li > label + div; preview: li.task-list-item */
+.tiptap-editor ul[data-type='taskList'],
+.markdown-rendered ul:has(> li.task-list-item) {
+  list-style: none;
+  margin-left: 0.25rem;
+  padding-left: 0;
+}
+
+.tiptap-editor ul[data-type='taskList'] ul[data-type='taskList'],
+.markdown-rendered li ul:has(> li.task-list-item) {
+  margin-left: 1.6rem;
+  margin-bottom: 0;
+  margin-top: 0.35rem;
+}
+
+.tiptap-editor ul[data-type='taskList'] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.tiptap-editor ul[data-type='taskList'] > li > label {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: 1.65em;
+  user-select: none;
+}
+
+.tiptap-editor ul[data-type='taskList'] > li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.markdown-rendered li.task-list-item {
+  list-style: none;
+  position: relative;
+  padding-left: 1.6rem;
+}
+
+.markdown-rendered li.task-list-item > input.task-list-checkbox {
+  position: absolute;
+  left: 0;
+  top: calc((1.65em - 1rem) / 2);
+}
+
+.tiptap-editor ul[data-type='taskList'] > li > div > p,
+.markdown-rendered .task-list-body > p:last-child {
+  margin-bottom: 0;
+}
+
+.tiptap-editor ul[data-type='taskList'] input[type='checkbox'],
+.markdown-rendered input.task-list-checkbox {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tiptap-editor ul[data-type='taskList'] > li[data-checked='true'] > div > p,
+.markdown-rendered li.task-item-checked > .task-list-body {
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-secondary);
+  text-decoration-thickness: 1.5px;
+  transition: color 0.15s ease;
+}
+
 /* Code & Code Blocks */
 .markdown-rendered code,
 .tiptap-editor code {

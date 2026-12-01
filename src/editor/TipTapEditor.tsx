@@ -3,6 +3,7 @@ import { EditorContent, type Editor } from '@tiptap/react';
 import { useEditor, type WikilinkQueryState } from './useEditor';
 import { EditorToolbar } from './EditorToolbar';
 import { sanitizeMarkdown } from '../utils/htmlSanitizer';
+import { toggleTaskInMarkdown } from '../utils/markdownParser';
 import { WikilinkAutocomplete } from './WikilinkAutocomplete';
 import { useAI } from '../ai/useAI';
 import { renderMermaidDiagrams, renderMathEquations } from '../preview/lazyEngines';
@@ -239,9 +240,29 @@ export function TipTapEditor({
         if (targetNote) {
           onOpenFileByName(targetNote);
         }
+        return;
+      }
+
+      // 3. Check if a task list checkbox was clicked in the Preview Pane
+      const clicked = e.target as HTMLElement;
+      const taskItem = clicked.matches('input.task-list-checkbox')
+        ? (clicked.closest('.task-list-item') as HTMLElement | null)
+        : null;
+      if (taskItem) {
+        // Don't let the DOM toggle on its own; the markdown source is the single source of truth
+        // and the preview re-renders from it.
+        e.preventDefault();
+        e.stopPropagation();
+        const allTaskItems = Array.from(e.currentTarget.querySelectorAll('.task-list-item'));
+        const index = allTaskItems.indexOf(taskItem);
+        const updated = index === -1 ? null : toggleTaskInMarkdown(content, index);
+        if (updated !== null && updated !== content) {
+          onContentChange(updated);
+        }
+        return;
       }
     },
-    [onOpenFileByName]
+    [onOpenFileByName, content, onContentChange]
   );
 
   // Lazy render Mermaid diagrams and Math equations when preview HTML changes

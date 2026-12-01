@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { marked, type Token, type Tokens } from 'marked';
 import { highlightCode } from './codeHighlighter';
 
 const purifyConfig = {
@@ -8,21 +8,66 @@ const purifyConfig = {
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
     'ul', 'ol', 'li', 'blockquote', 'a', 'hr',
     'table', 'thead', 'tbody', 'tr', 'th', 'td',
-    'span', 'div', 'button', 'svg', 'path'
+    'span', 'div', 'button', 'svg', 'path',
+    'input', 'label'
   ],
   ALLOWED_ATTR: [
     'href', 'title', 'class', 'target', 'rel', 'data-target', 'data-relation',
     'data-copy-target', 'data-language', 'data-mermaid', 'data-math', 'data-rendered',
-    'type', 'aria-label', 'viewBox', 'd', 'fill', 'stroke'
+    'type', 'checked', 'disabled', 'data-checked', 'data-type',
+    'aria-label', 'viewBox', 'd', 'fill', 'stroke'
   ],
   ALLOW_DATA_ATTR: true,
-  FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input'],
+  FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
   FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onmouseout', 'onfocus', 'onblur'],
   ADD_ATTR: ['target', 'rel'],
 };
 
-// Configure custom marked renderer for macOS Code Cards and Diagrams
+// Security hook: ensure <input> elements can ONLY ever be checkbox inputs (preventing form hijack / text injection)
+DOMPurify.addHook('uponSanitizeElement', (node, data) => {
+  if (data.tagName === 'input') {
+    const input = node as HTMLInputElement;
+    if (input.getAttribute('type') !== 'checkbox') {
+      node.parentNode?.removeChild(node);
+    }
+  }
+});
+
+// Configure custom marked renderer for macOS Code Cards, Diagrams, and GFM Task Lists
 const renderer = new marked.Renderer();
+
+// Task items: [checkbox][own content wrapped in .task-list-body][nested lists].
+// Wrapping the item's own content lets "checked" styling (strikethrough) skip nested sub-tasks.
+renderer.listitem = function (item: Tokens.ListItem): string {
+  if (!item.task) {
+    return `<li>${this.parser.parse(item.tokens)}</li>\n`;
+  }
+  // Tight lists put the checkbox token at the top level; loose lists put it inline at the start
+  // of the first paragraph. Strip it from both places so we render exactly one checkbox.
+  const rest = item.tokens
+    .filter((t) => t.type !== 'checkbox')
+    .map((t, i) =>
+      i === 0 && 'tokens' in t && t.tokens?.[0]?.type === 'checkbox'
+        ? ({ ...t, tokens: t.tokens.slice(1) } as Token)
+        : t
+    );
+  const firstList = rest.findIndex((t) => t.type === 'list');
+  const own = firstList === -1 ? rest : rest.slice(0, firstList);
+  const nested = firstList === -1 ? [] : rest.slice(firstList);
+  const checked = !!item.checked;
+  return (
+    `<li class="task-list-item${checked ? ' task-item-checked' : ''}" data-checked="${checked}">` +
+    this.checkbox({ type: 'checkbox', raw: '', checked }) +
+    `<div class="task-list-body">${this.parser.parse(own)}</div>` +
+    this.parser.parse(nested) +
+    `</li>\n`
+  );
+};
+
+// Interactive (not disabled) so preview clicks reach the toggle handler in TipTapEditor.
+renderer.checkbox = function ({ checked }: Tokens.Checkbox): string {
+  return `<input type="checkbox" class="task-list-checkbox"${checked ? ' checked' : ''} aria-label="Toggle task">`;
+};
 
 renderer.code = function ({ text, lang }: { text: string; lang?: string }) {
   const cleanLang = (lang || '').trim().toLowerCase();

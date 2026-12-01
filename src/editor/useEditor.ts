@@ -5,6 +5,8 @@ import Placeholder from '@tiptap/extension-placeholder';
 import Link from '@tiptap/extension-link';
 import TextAlign from '@tiptap/extension-text-align';
 import { Markdown } from 'tiptap-markdown';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
 import { SmartPasteExtension } from './extensions/smartPaste';
 import { sanitizeFileContent, sanitizeURL } from '../utils/htmlSanitizer';
 import { normalizeMarkdown } from '../utils/markdownParser';
@@ -136,12 +138,18 @@ const createMarkdownShortcutsExtension = (
 
         // List Indentation / Outdent (Tab / Shift-Tab)
         Tab: () => {
+          if (this.editor.can().sinkListItem('taskItem')) {
+            return this.editor.chain().focus().sinkListItem('taskItem').run();
+          }
           if (this.editor.can().sinkListItem('listItem')) {
             return this.editor.chain().focus().sinkListItem('listItem').run();
           }
           return false;
         },
         'Shift-Tab': () => {
+          if (this.editor.can().liftListItem('taskItem')) {
+            return this.editor.chain().focus().liftListItem('taskItem').run();
+          }
           if (this.editor.can().liftListItem('listItem')) {
             return this.editor.chain().focus().liftListItem('listItem').run();
           }
@@ -175,6 +183,11 @@ const createMarkdownShortcutsExtension = (
         // Numbered List (Mod-Shift-7 or Mod-Alt-O)
         'Mod-Shift-7': () => this.editor.chain().focus().toggleOrderedList().run(),
         'Mod-Alt-o': () => this.editor.chain().focus().toggleOrderedList().run(),
+
+        // Task List (Mod-Shift-9 or Mod-Alt-T)
+        'Mod-Shift-9': () => this.editor.chain().focus().toggleTaskList().run(),
+        'Mod-Alt-t': () => this.editor.chain().focus().toggleTaskList().run(),
+        'Mod-Alt-T': () => this.editor.chain().focus().toggleTaskList().run(),
 
         // Blockquote (Mod-Shift-. or Mod-Alt-Q)
         'Mod-Shift-.': () => this.editor.chain().focus().toggleBlockquote().run(),
@@ -281,6 +294,32 @@ export function useEditor(
         orderedList: {
           keepMarks: true,
           keepAttributes: false,
+        },
+      }),
+      // tiptap-markdown only adds the `tight` attribute to bullet/ordered lists, so task lists would
+      // otherwise serialize "loose" (a blank line between every item). Mirror its tight-list logic here.
+      TaskList.extend({
+        addAttributes() {
+          return {
+            ...this.parent?.(),
+            tight: {
+              default: true,
+              parseHTML: (element: HTMLElement) =>
+                element.getAttribute('data-tight') === 'true' || !element.querySelector('p'),
+              renderHTML: (attributes: { tight?: boolean }) =>
+                attributes.tight ? { 'data-tight': 'true' } : {},
+            },
+          };
+        },
+      }).configure({
+        HTMLAttributes: {
+          class: 'task-list',
+        },
+      }),
+      TaskItem.configure({
+        nested: true,
+        HTMLAttributes: {
+          class: 'task-item',
         },
       }),
       Link.configure({
