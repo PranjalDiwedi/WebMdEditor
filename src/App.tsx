@@ -211,25 +211,47 @@ function App() {
     preloadGoogleScripts(OAUTH_CONFIGS.google.apiKey || undefined);
   }, []);
 
-  // Handle OAuth popup window callbacks (e.g. GitHub / Dropbox / OneDrive)
+  // Handle OAuth popup window callbacks (e.g. GitHub / Dropbox / OneDrive).
+  // GitHub serves COOP headers, which severs window.opener after the popup visits github.com,
+  // so results are delivered over a BroadcastChannel (with postMessage as a fallback).
   const hasPostedOAuthCallbackRef = useRef(false);
   useEffect(() => {
-    if (window.opener && window.location.pathname.includes('/auth/callback')) {
-      if (hasPostedOAuthCallbackRef.current) return;
-      hasPostedOAuthCallbackRef.current = true;
+    if (!window.location.pathname.includes('/auth/callback')) return;
+    if (hasPostedOAuthCallbackRef.current) return;
+    hasPostedOAuthCallbackRef.current = true;
 
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get('code');
-      const token = params.get('token') || params.get('access_token');
-      const error = params.get('error_description') || params.get('error');
-      try {
-        window.opener.postMessage(
-          { type: 'GITHUB_OAUTH_CALLBACK', code, token, error },
-          window.location.origin
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const token = params.get('token') || params.get('access_token');
+    const error = params.get('error_description') || params.get('error');
+    const payload = { type: 'GITHUB_OAUTH_CALLBACK', code, token, error };
+
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const channel = new BroadcastChannel('webmd_oauth');
+        channel.postMessage(payload);
+        channel.close();
+      }
+    } catch {}
+    try {
+      window.opener?.postMessage(payload, window.location.origin);
+    } catch {}
+    window.close();
+  }, []);
+
+  // Main window: relay OAuth results from the popup (via BroadcastChannel) as window message events
+  useEffect(() => {
+    if (window.location.pathname.includes('/auth/callback')) return;
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('webmd_oauth');
+    channel.onmessage = (e) => {
+      if (e.data?.type === 'GITHUB_OAUTH_CALLBACK') {
+        window.dispatchEvent(
+          new MessageEvent('message', { data: e.data, origin: window.location.origin })
         );
-      } catch {}
-      window.close();
-    }
+      }
+    };
+    return () => channel.close();
   }, []);
 
   // Handle theme changes
