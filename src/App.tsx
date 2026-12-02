@@ -1172,6 +1172,7 @@ function App() {
                       vaultFiles={recentFiles}
                       currentFileId={currentFile.id}
                       onOpenFileByName={handleOpenFileByName}
+                      theme={theme}
                     />
                   </div>
                 )}

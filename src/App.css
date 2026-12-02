@@ -2547,6 +2547,49 @@
   font-size: inherit;
 }
 
+/* Math in the editor: edited as LaTeX source (KaTeX renders it in the preview).
+   Delimiters are drawn with pseudo-elements so they read as math but can't be edited away. */
+.tiptap-editor .math-inline {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  color: var(--accent);
+  background: var(--accent-subtle);
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--radius-sm);
+}
+
+.tiptap-editor .math-inline::before,
+.tiptap-editor .math-inline::after {
+  content: '$';
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.tiptap-editor .math-inline[data-display='true']::before,
+.tiptap-editor .math-inline[data-display='true']::after {
+  content: '$$';
+}
+
+.tiptap-editor pre.math-block {
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+  border: 1px dashed var(--border-strong);
+  padding-top: 1.85rem;
+}
+
+.tiptap-editor pre.math-block::before {
+  content: '∑ LaTeX';
+  position: absolute;
+  top: 0.45rem;
+  left: 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
 /* Tables */
 .markdown-rendered table,
 .tiptap-editor table {
@@ -6976,6 +7019,30 @@
   height: auto;
 }
 
+/* Raw diagram source: shown briefly while the Mermaid engine loads (and as the no-JS fallback) */
+.mermaid-diagram .mermaid-source,
+.mermaid-diagram .mermaid-error-code {
+  margin: 0;
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.mermaid-diagram:has(.mermaid-error) {
+  flex-direction: column;
+  align-items: center;
+}
+
+.mermaid-diagram .mermaid-error-code {
+  text-align: left;
+}
+
 .mermaid-error {
   color: var(--danger);
   font-size: 0.8rem;
@@ -6984,6 +7051,7 @@
 }
 
 .katex-render.katex-block {
+  display: block;
   margin: 1.25rem 0;
   padding: 0.85rem 1rem;
   background: var(--bg-surface);
@@ -6997,6 +7065,14 @@
   display: inline-block;
   vertical-align: middle;
   padding: 0 0.2rem;
+}
+
+/* Raw LaTeX source: visible only for the moment before KaTeX loads */
+.katex-render:not([data-rendered='true']) {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-muted);
+  white-space: pre-wrap;
 }
 
 /* ==========================================================================

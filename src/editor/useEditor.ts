@@ -8,6 +8,7 @@ import { Markdown } from 'tiptap-markdown';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { SmartPasteExtension } from './extensions/smartPaste';
+import { InlineMath, MathBlock, MathAwareText } from './extensions/math';
 import { sanitizeFileContent, sanitizeURL } from '../utils/htmlSanitizer';
 import { normalizeMarkdown } from '../utils/markdownParser';
 import { useEffect, useRef } from 'react';
@@ -241,6 +242,11 @@ export function useEditor(
   onTriggerAI?: () => void
 ) {
   const isUpdatingFromExternal = useRef(false);
+  // The last markdown this editor itself reported via onUpdate. When that value comes back down as
+  // the `content` prop it's our own echo, not an external change, even if the editor has moved on
+  // since (fast typing, input rules). Re-applying it would revert the user's newest keystrokes and,
+  // with pending DOM input, can loop (editor update → setState → setContent → update …).
+  const lastEmittedMarkdownRef = useRef<string | null>(null);
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
   const onTriggerAIRef = useRef(onTriggerAI);
@@ -284,6 +290,11 @@ export function useEditor(
   const editor = useTipTapEditor({
     extensions: [
       StarterKit.configure({
+        // Replaced by MathAwareText (escapes `$` only where it would re-parse as math).
+        text: false,
+        // StarterKit v3 bundles Link; we configure our own below (openOnClick, URL validation).
+        // Leaving both enabled registers two 'link' extensions and logs a duplicate warning.
+        link: false,
         heading: {
           levels: [1, 2, 3, 4, 5, 6],
         },
@@ -352,6 +363,9 @@ export function useEditor(
         transformPastedText: true,
         transformCopiedText: true,
       }),
+      MathAwareText,
+      InlineMath,
+      MathBlock,
       SmartPasteExtension,
       createMarkdownShortcutsExtension(
         () => onSaveRef.current,
@@ -384,13 +398,22 @@ export function useEditor(
     },
     onUpdate: ({ editor }) => {
       if (isUpdatingFromExternal.current) return;
+      let markdown: string;
       try {
-        const markdown = extractMarkdown(editor);
+        markdown = extractMarkdown(editor);
+      } catch (error) {
+        // Serialization itself failed: plain text is the best we can do.
+        console.error('Error serializing editor content:', error);
+        markdown = editor.getText() || '';
+      }
+      try {
+        lastEmittedMarkdownRef.current = markdown;
         onUpdate(markdown);
         detectWikilinkQuery(editor);
       } catch (error) {
+        // The parent's state update failed (e.g. React's nested-update limit under machine-speed
+        // input). Don't resend a lossy plain-text version: the next update re-sends full markdown.
         console.error('Error updating editor content:', error);
-        onUpdate(editor.getText() || '');
       }
     },
   });
@@ -398,6 +421,8 @@ export function useEditor(
   // Update editor content when external content changes (e.g. file selection)
   useEffect(() => {
     if (!editor) return;
+    // Our own (possibly stale) onUpdate output echoing back: never re-apply it.
+    if (content === lastEmittedMarkdownRef.current) return;
 
     const currentMarkdown = extractMarkdown(editor);
     if (normalizeMarkdown(content) !== normalizeMarkdown(currentMarkdown)) {

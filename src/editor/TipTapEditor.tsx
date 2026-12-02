@@ -23,6 +23,7 @@ interface TipTapEditorProps {
   vaultFiles?: MarkdownFile[];
   currentFileId?: string;
   onOpenFileByName?: (name: string) => void;
+  theme?: 'light' | 'dark';
 }
 
 export function TipTapEditor({
@@ -37,6 +38,7 @@ export function TipTapEditor({
   vaultFiles = [],
   currentFileId,
   onOpenFileByName,
+  theme = 'light',
 }: TipTapEditorProps) {
   const editorRef = useRef<any>(null);
   const [wikilinkQuery, setWikilinkQuery] = useState<WikilinkQueryState | null>(null);
@@ -202,6 +204,9 @@ export function TipTapEditor({
     return sanitizeMarkdown(content);
   }, [content, viewMode]);
 
+  // Theme the preview's diagrams were last rendered with (null = nothing rendered yet).
+  const lastDiagramThemeRef = useRef<'light' | 'dark' | null>(null);
+
   // Handle clicking wikilinks & 1-click code copying in Preview Pane
   const handlePreviewClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
@@ -269,17 +274,20 @@ export function TipTapEditor({
   useEffect(() => {
     if (viewMode === 'edit' || !renderedHTML) return;
 
+    // A theme change (with the same HTML) must re-draw diagrams that were already rendered.
+    const themeChanged = lastDiagramThemeRef.current !== null && lastDiagramThemeRef.current !== theme;
+    lastDiagramThemeRef.current = theme;
+
     const timer = setTimeout(() => {
       const previewEl = document.querySelector('.markdown-rendered') as HTMLElement | null;
       if (previewEl) {
-        const isDark = document.body.classList.contains('dark-theme');
-        renderMermaidDiagrams(previewEl, isDark);
+        renderMermaidDiagrams(previewEl, theme === 'dark', themeChanged);
         renderMathEquations(previewEl);
       }
     }, 50);
 
     return () => clearTimeout(timer);
-  }, [renderedHTML, viewMode]);
+  }, [renderedHTML, viewMode, theme]);
 
   if (!editor) {
     return <div className="loading-container"><div className="loading-spinner"></div><p>Loading editor...</p></div>;

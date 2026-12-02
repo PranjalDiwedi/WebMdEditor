@@ -1,3 +1,2 @@
-/api/github/rest/*   https://api.github.com/:splat   200!
 /api/github/oauth/exchange   /.netlify/functions/github-oauth   200!
 /*    /index.html   200

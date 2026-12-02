@@ -4,7 +4,7 @@
  * Covers top 15 common languages: JS, TS, Python, HTML, CSS, JSON, SQL, Bash, Go, Rust, C, C++, Java, YAML, Markdown.
  */
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { marked, type Token, type Tokens } from 'marked';
-import { highlightCode } from './codeHighlighter';
+import { highlightCode, escapeHtml } from './codeHighlighter';
+import { BLOCK_MATH_RE, matchInlineMath } from './mathSyntax';
 
 const purifyConfig = {
   ALLOWED_TAGS: [
@@ -13,7 +14,7 @@ const purifyConfig = {
   ],
   ALLOWED_ATTR: [
     'href', 'title', 'class', 'target', 'rel', 'data-target', 'data-relation',
-    'data-copy-target', 'data-language', 'data-mermaid', 'data-math', 'data-rendered',
+    'data-copy-target', 'data-language', 'data-rendered',
     'type', 'checked', 'disabled', 'data-checked', 'data-type',
     'aria-label', 'viewBox', 'd', 'fill', 'stroke'
   ],
@@ -73,9 +74,11 @@ renderer.code = function ({ text, lang }: { text: string; lang?: string }) {
   const cleanLang = (lang || '').trim().toLowerCase();
 
   // 1. Mermaid diagram block
+  // Source is kept as escaped text content, NOT an attribute: DOMPurify (SAFE_FOR_XML) strips any
+  // attribute containing "-->", which is the most common flowchart arrow. The <pre> also doubles as
+  // a readable fallback until the lazy Mermaid engine renders (or if rendering fails).
   if (cleanLang === 'mermaid') {
-    const safeDiagram = text.replace(/"/g, '&quot;');
-    return `<div class="mermaid-diagram" data-mermaid="${safeDiagram}"></div>`;
+    return `<div class="mermaid-diagram"><pre class="mermaid-source">${escapeHtml(text)}</pre></div>`;
   }
 
   // 2. Syntax highlighting for common languages
@@ -102,6 +105,54 @@ renderer.code = function ({ text, lang }: { text: string; lang?: string }) {
 };
 
 marked.use({ renderer });
+
+// KaTeX math as real marked tokens (same rules as the editor, see mathSyntax.ts). Being proper
+// tokenizers, they never fire inside code spans / fenced code. The LaTeX is emitted as escaped
+// element text (read back via textContent), never as an attribute: DOMPurify strips attributes
+// containing "]>" or "-->", which would silently blank formulas like $[a,b]>0$.
+interface MathToken extends Tokens.Generic {
+  latex: string;
+  display: boolean;
+}
+
+marked.use({
+  extensions: [
+    {
+      name: 'mathBlock',
+      level: 'block',
+      start(src: string) {
+        const match = /(^|\n) {0,3}\$\$/.exec(src);
+        return match ? match.index + match[1].length : undefined;
+      },
+      tokenizer(src: string): MathToken | undefined {
+        const match = BLOCK_MATH_RE.exec(src);
+        if (!match) return undefined;
+        return { type: 'mathBlock', raw: match[0], latex: match[1], display: true };
+      },
+      renderer(token) {
+        return `<div class="katex-render katex-block">${escapeHtml((token as MathToken).latex.trim())}</div>\n`;
+      },
+    },
+    {
+      name: 'mathInline',
+      level: 'inline',
+      start(src: string) {
+        const index = src.indexOf('$');
+        return index === -1 ? undefined : index;
+      },
+      tokenizer(src: string): MathToken | undefined {
+        const match = matchInlineMath(src);
+        if (!match) return undefined;
+        return { type: 'mathInline', raw: match.raw, latex: match.latex, display: match.display };
+      },
+      renderer(token) {
+        const { latex, display } = token as MathToken;
+        const cls = display ? 'katex-block' : 'katex-inline';
+        return `<span class="katex-render ${cls}">${escapeHtml(latex.trim())}</span>`;
+      },
+    },
+  ],
+});
 
 /**
  * Transforms [[wikilinks]] and [[relation:Target]] into preview spans
@@ -151,25 +202,8 @@ export function transformWikilinksToHtml(markdown: string): string {
     }
   );
 
-  // 5. KaTeX Math Equations: $$block$$ and $inline$
-  // Block Math ($$...$$)
-  transformed = transformed.replace(
-    /\$\$([\s\S]+?)\$\$/g,
-    (_match, equation) => {
-      const clean = equation.trim().replace(/"/g, '&quot;');
-      return `<div class="katex-render katex-block" data-math="${clean}"></div>`;
-    }
-  );
-
-  // Inline Math ($...$) - not matching empty or already escaped
-  transformed = transformed.replace(
-    /(^|[^\\])\$([^\$\n\r]+?)\$/g,
-    (_match, prefix, equation) => {
-      const clean = equation.trim().replace(/"/g, '&quot;');
-      return `${prefix}<span class="katex-render katex-inline" data-math="${clean}"></span>`;
-    }
-  );
-
+  // Math ($…$ / $$…$$) is handled by the marked extensions below, not here, so that `$` inside
+  // code spans and fenced code blocks is left alone.
   return transformed;
 }
 

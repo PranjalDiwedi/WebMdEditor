@@ -98,17 +98,5 @@ export default defineConfig(({ mode }) => {
         },
       },
     ],
-    server: {
-      proxy: {
-        '/api/github/rest': {
-          target: 'https://api.github.com',
-          changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api\/github\/rest/, ''),
-          headers: {
-            'User-Agent': 'Mandrak-App',
-          },
-        },
-      },
-    },
   };
 });

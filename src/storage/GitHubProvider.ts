@@ -56,17 +56,6 @@ function cleanFilePath(path: string): string {
   return path.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
 }
 
-export function getGitHubApiUrl(path: string): string {
-  const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  if (
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ) {
-    return `/api/github/rest${cleanPath}`;
-  }
-  return `https://api.github.com${cleanPath}`;
-}
-
 export class GitHubProvider extends StorageProvider {
   name = 'GitHub';
   type = 'github' as const;
@@ -107,23 +96,11 @@ export class GitHubProvider extends StorageProvider {
   }
 
   /**
-   * Internal request helper that tries proxy first, then falls back to direct API.
+   * Internal request helper. Calls the GitHub API directly from the browser so
+   * note contents and tokens never pass through Mandrak's hosting.
    */
   private async requestGitHub(path: string, options: RequestInit = {}): Promise<Response> {
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
-
-    // 1. Try local or Netlify proxy (/api/github/rest)
-    try {
-      const proxyRes = await fetch(`/api/github/rest${cleanPath}`, options);
-      const ct = proxyRes.headers.get('content-type') || '';
-      if (proxyRes.status !== 404 && !ct.includes('text/html')) {
-        return proxyRes;
-      }
-    } catch {
-      // Fallback
-    }
-
-    // 2. Fallback to direct https://api.github.com
     return fetch(`https://api.github.com${cleanPath}`, options);
   }
 

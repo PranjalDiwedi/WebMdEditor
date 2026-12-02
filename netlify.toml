@@ -4,12 +4,6 @@
   functions = "netlify/functions"
 
 [[redirects]]
-  from = "/api/github/rest/*"
-  to = "https://api.github.com/:splat"
-  status = 200
-  force = true
-
-[[redirects]]
   from = "/api/github/oauth/exchange"
   to = "/.netlify/functions/github-oauth"
   status = 200

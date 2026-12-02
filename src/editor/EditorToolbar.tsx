@@ -99,7 +99,15 @@ export function EditorToolbar({
   };
 
   return (
-    <div className="editor-toolbar">
+    <div
+      className="editor-toolbar"
+      // Keep focus (and the selection) in the editor when a toolbar button is pressed. Without
+      // this, the button takes focus for a frame until `.focus()` restores the editor, and a
+      // keystroke in that window (e.g. Space) activates the button again instead of typing.
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).closest('button')) e.preventDefault();
+      }}
+    >
       {/* History Group */}
       <div className="toolbar-group">
         <button
